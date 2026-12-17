@@ -39,6 +39,15 @@ button:focus{outline:3px solid #ffc94a;outline-offset:2px}
 .done svg{width:96px;height:128px}
 .done h2{font-family:"Black Han Sans","Noto Sans KR",sans-serif;font-weight:400;font-size:28px;line-height:1.2;margin:14px 0 8px}
 .done p{color:#7a5a47;margin:0}
+.ov{position:fixed;left:0;right:0;top:0;bottom:0;z-index:20;background:rgba(42,23,16,.55);padding:16px}
+.ov .card{position:absolute;left:16px;right:16px;bottom:24px;max-width:488px;margin:0 auto;background:#fff;border-radius:20px;padding:22px 18px 18px;text-align:center}
+.ov h3{margin:0 0 8px;font-size:21px;line-height:1.35}
+.ov p{margin:0 0 6px;color:#7a5a47;font-size:15px}
+.ov .picked{margin:10px 0 16px;color:#2a1710;font-weight:700;font-size:15px;word-break:keep-all}
+.ov .two{overflow:hidden}
+.ov button{font-family:inherit;font-weight:900;font-size:17px;border:0;border-radius:14px;min-height:54px;cursor:pointer;-webkit-appearance:none;appearance:none}
+#askMore{float:left;width:44%;background:#f6e7d8;color:#2a1710}
+#askGo{float:right;width:52%;background:#ff6a0d;color:#fff}
 .hide{display:none!important}
 </style>
 </head>
@@ -57,6 +66,14 @@ button:focus{outline:3px solid #ffc94a;outline-offset:2px}
   </section>
 </main>
 <div class="bar" id="bar"><button id="send" type="button" disabled>응원 보내기</button></div>
+<div class="ov hide" id="ask" role="dialog" aria-modal="true" aria-labelledby="askT">
+  <div class="card">
+    <h3 id="askT">1팀만 고르셨어요</h3>
+    <p>최대 <b id="askMax">3</b>팀까지 응원할 수 있어요.<br>보낸 뒤에는 바꿀 수 없어요.</p>
+    <div class="picked" id="askList"></div>
+    <div class="two"><button id="askMore" type="button">더 고르기</button><button id="askGo" type="button">이대로 보내기</button></div>
+  </div>
+</div>
 
 <script>
 (function () {
@@ -192,6 +209,7 @@ button:focus{outline:3px solid #ffc94a;outline-offset:2px}
     }
     el('cnt').textContent = count + ' 선택';
     el('send').disabled = !count || sending;
+    if (!sending) el('send').textContent = count ? '응원 보내기 (' + count + '/' + max + '팀)' : '응원 보내기';
   }
 
   el('list').onclick = function (e) {
@@ -226,14 +244,30 @@ button:focus{outline:3px solid #ffc94a;outline-offset:2px}
   }
   function finish() { store(KEY + '-done', '1'); showDone(); }
 
-  el('send').onclick = function () {
-    if (sending || !count) return;
+  function go() {
     var ids = [];
     for (var id in picked) if (picked.hasOwnProperty(id)) ids.push(Number(id));
     sending = true; message('');
     el('send').textContent = '보내는 중…'; sync();
     send(ids, 0);
+  }
+  // 최대 팀 수보다 적게 골랐으면 실수 방지를 위해 한 번 더 묻습니다
+  el('send').onclick = function () {
+    if (sending || !count) return;
+    if (count >= max) { go(); return; }
+    var names = [], bs = el('list').getElementsByTagName('button');
+    for (var k = 0; k < bs.length; k++) if (picked[bs[k].getAttribute('data-id')]) {
+      var sp = bs[k].getElementsByTagName('span')[1];
+      names.push(sp && sp.firstChild ? sp.firstChild.nodeValue : '');
+    }
+    el('askT').textContent = count + '팀만 고르셨어요';
+    el('askMax').textContent = max;
+    el('askList').textContent = '고른 팀: ' + names.join(', ');
+    hide('ask', false);
+    try { el('askMore').focus(); } catch (e) {}
   };
+  el('askMore').onclick = function () { hide('ask', true); };
+  el('askGo').onclick = function () { hide('ask', true); if (!sending && count) go(); };
 
   // 시작: 기본 목록을 바로 보여주고, 서버에서 최신 목록을 받아 바꿉니다.
   var startedDone = !!store(KEY + '-done');
